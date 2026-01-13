@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜덤 퀴즈 시스템</title>
+    <style>
+        :root { --primary-color: #4a90e2; --danger-color: #e74c3c; --bg-color: #f8f9fa; }
+        body { font-family: sans-serif; background-color: var(--bg-color); padding: 20px; display: flex; justify-content: center; }
+        .container { max-width: 800px; width: 100%; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .sticky-header { position: sticky; top: 0; background: white; padding: 10px 0; border-bottom: 2px solid var(--primary-color); margin-bottom: 20px; display: flex; justify-content: space-between; }
+        .passage { background: #fdfdfd; border: 1px solid #ddd; padding: 20px; border-radius: 10px; margin-bottom: 30px; line-height: 1.6; }
+        .question-block { margin-bottom: 20px; padding: 15px; border: 1px solid #eee; border-radius: 10px; }
+        .option-label { display: block; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; }
+        .input-answer { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-top: 10px; }
+        #wrong-note { display: none; margin-top: 30px; padding: 20px; background: #fff5f5; border: 1px solid var(--danger-color); border-radius: 10px; }
+        .btn-submit { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1.1rem; }
+        .explanation { margin-top: 10px; padding: 10px; background: #eef6ff; border-radius: 5px; display: none; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sticky-header">
+        <h3 id="title">지문 읽기</h3>
+        <div id="timer-text" style="color:var(--primary-color); font-weight:bold;">남은 시간: 60초</div>
+    </div>
+
+    <div class="passage" id="passage-content">지문을 불러오는 중...</div>
+
+    <form id="quiz-form">
+        <div id="quiz-container"></div>
+        <button type="button" id="submit-btn" class="btn-submit" onclick="endQuiz()">답안 제출</button>
+    </form>
+
+    <div id="wrong-note">
+        <h3 style="color:var(--danger-color)">🚨 오답 노트</h3>
+        <div id="wrong-items"></div>
+        <button onclick="location.reload()" style="margin-top:10px; width:100%; padding:10px;">다시 풀기</button>
+    </div>
+</div>
+
+<script>
+    const allPassages = [
+        {
+            title: "경제: 기회비용",
+            text: "기회비용이란 어떤 선택으로 인해 포기한 대안들 중 가치가 가장 큰 것이다.",
+            questions: [
+                { type: "choice", q: "기회비용의 의미는?", options: ["포기한 것 중 최대가치", "모든 비용의 합", "지출된 현금", "선택의 즐거움", "무시해도 되는 값"], correct: 0, evidence: "지문: '포기한 대안들 중 가치가 가장 큰 것'" },
+                { type: "short", q: "포기한 가치를 뜻하는 경제 용어는?", correct: "기회비용", evidence: "지문 첫 문장에 정의됨" }
+            ]
+        }
+    ];
+
+    let current = allPassages[Math.floor(Math.random() * allPassages.length)];
+    let timeLeft = 60;
+
+    function init() {
+        document.getElementById('title').innerText = current.title;
+        document.getElementById('passage-content').innerText = current.text;
+        const container = document.getElementById('quiz-container');
+        current.questions.forEach((iq, i) => {
+            const div = document.createElement('div');
+            div.className = 'question-block';
+            div.innerHTML = `<p><b>${i+1}. ${iq.q}</b></p>`;
+            if(iq.type === "choice") {
+                iq.options.forEach((opt, oi) => {
+                    div.innerHTML += `<label class="option-label"><input type="radio" name="q${i}" value="${oi}"> ${oi+1}. ${opt}</label>`;
+                });
+            } else {
+                div.innerHTML += `<input type="text" class="input-answer" id="ans-${i}" placeholder="답변 입력">`;
+            }
+            div.innerHTML += `<div id="exp-${i}" class="explanation"></div>`;
+            container.appendChild(div);
+        });
+        setInterval(() => {
+            if(timeLeft > 0) {
+                timeLeft--;
+                document.getElementById('timer-text').innerText = `남은 시간: ${timeLeft}초`;
+            } else if(timeLeft === 0) { endQuiz(); timeLeft = -1; }
+        }, 1000);
+    }
+
+    function endQuiz() {
+        document.getElementById('submit-btn').disabled = true;
+        let wrongItems = "";
+        current.questions.forEach((iq, i) => {
+            let userAns = "";
+            let isCorrect = false;
+            if(iq.type === "choice") {
+                const sel = document.querySelector(`input[name="q${i}"]:checked`);
+                isCorrect = sel && parseInt(sel.value) === iq.correct;
+                userAns = sel ? iq.options[sel.value] : "미선택";
+            } else {
+                userAns = document.getElementById(`ans-${i}`).value.trim();
+                isCorrect = userAns === iq.correct;
+            }
+
+            const exp = document.getElementById(`exp-${i}`);
+            exp.style.display = "block";
+            const correctText = iq.type === "choice" ? iq.options[iq.correct] : iq.correct;
+            
+            if(isCorrect) {
+                exp.innerHTML = `<span style="color:green">✅ 정답</span><br><small>${iq.evidence}</small>`;
+            } else {
+                exp.innerHTML = `<span style="color:red">❌ 오답 (정답: ${correctText})</span><br><small>${iq.evidence}</small>`;
+                wrongItems += `<div style="margin-bottom:10px; border-bottom:1px solid #ccc;"><b>Q: ${iq.q}</b><br>내 답: ${userAns} / 정답: ${correctText}</div>`;
+            }
+        });
+        if(wrongItems) {
+            document.getElementById('wrong-note').style.display = "block";
+            document.getElementById('wrong-items').innerHTML = wrongItems;
+        }
+    }
+    window.onload = init;
+</script>
+</body>
+</html>
